@@ -45,11 +45,23 @@ let selectedPassage = 0;
 const passagePageSize = 90;
 let sessionWords = [...content.word.items];
 let sessionSentences = [...content.sentence.items];
-const stats = { best: Number(localStorage.getItem('ongle-best') || 0), minutes: Number(localStorage.getItem('ongle-minutes') || 0) };
+const savedBestCps = localStorage.getItem('ongle-best-cps');
+const previousBestWpm = Number(localStorage.getItem('ongle-best') || 0);
+const stats = {
+  best: savedBestCps === null ? Math.round((previousBestWpm / 12) * 10) / 10 : Number(savedBestCps),
+  minutes: Number(localStorage.getItem('ongle-minutes') || 0)
+};
+if (savedBestCps === null && previousBestWpm > 0) localStorage.setItem('ongle-best-cps', String(stats.best));
 
 const $ = (id) => document.getElementById(id);
 const prompt = $('prompt');
 const input = $('typing-input');
+
+function sendScoreToGallery(score) {
+if (window.parent !== window) {
+window.parent.postMessage({ type: "gallery-score", score: Number(score) }, "*");
+}
+}
 
 function getPassagePages() {
   const source = content.passage.items[selectedPassage];
@@ -113,11 +125,11 @@ function renderPrompt() {
 
 function updateStats() {
   const elapsed = startedAt ? Math.max((Date.now() - startedAt) / 60000, 1 / 60) : 0;
-  const wpm = elapsed ? Math.round((totalTyped / elapsed) / 5) : 0;
+  const cps = elapsed ? Math.round((totalTyped / (elapsed * 60)) * 10) / 10 : 0;
   const accuracy = totalTyped ? Math.max(0, Math.round(((totalTyped - errors) / totalTyped) * 100)) : 100;
-  $('wpm').textContent = wpm;
+  $('cps').textContent = cps;
   $('accuracy').textContent = accuracy;
-  $('best').textContent = Math.max(stats.best, wpm);
+  $('best').textContent = Math.max(stats.best, cps);
   $('error-count').textContent = `오타 ${errors}`;
 }
 
@@ -172,13 +184,14 @@ function completeItem() {
   const current = content[mode];
   const total = getCurrentTotal();
   const elapsed = startedAt ? Math.max((Date.now() - startedAt) / 60000, 1 / 60) : 1;
-  const wpm = Math.round((totalTyped / elapsed) / 5);
-  if (wpm > stats.best) { stats.best = wpm; localStorage.setItem('ongle-best', String(wpm)); }
+  const cps = Math.round((totalTyped / (elapsed * 60)) * 10) / 10;
+  if (cps > stats.best) { stats.best = cps; localStorage.setItem('ongle-best-cps', String(cps)); }
   if (soundOn) { try { new AudioContext().close(); } catch (_) {} }
   itemIndex += 1;
   itemReadyToAdvance = false;
   if (itemIndex >= total) {
     sessionComplete = true;
+    sendScoreToGallery(cps);
     input.value = '';
     input.readOnly = true;
     $('session-progress').style.width = '100%';
