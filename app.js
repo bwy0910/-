@@ -57,6 +57,10 @@ const $ = (id) => document.getElementById(id);
 const prompt = $('prompt');
 const input = $('typing-input');
 
+['copy', 'cut', 'paste'].forEach((eventName) => {
+  input.addEventListener(eventName, (event) => event.preventDefault());
+});
+
 function sendScoreToGallery(score) {
 if (window.parent !== window) {
 window.parent.postMessage({ type: "gallery-score", score: Number(score) }, "*");
